@@ -1,0 +1,504 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Fake Account Detector</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      max-width: 680px;
+      margin: 0 auto;
+      padding: 20px;
+      background: #f4f6fb;
+      min-height: 100vh;
+    }
+
+    /* ── Header ── */
+    .topbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background: white;
+      border-radius: 12px;
+      padding: 12px 18px;
+      margin-bottom: 20px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.07);
+    }
+    .topbar-brand { font-size: 16px; font-weight: 700; color: #1a1a2e; }
+    .topbar-user  { display: flex; align-items: center; gap: 10px; font-size: 13px; color: #555; }
+    .logout-btn {
+      background: none; border: 1.5px solid #e5e7eb; color: #555;
+      padding: 5px 12px; border-radius: 6px; cursor: pointer; font-size: 12px;
+      transition: background 0.2s;
+    }
+    .logout-btn:hover { background: #f9fafb; }
+
+    /* ── Main card ── */
+    .card {
+      background: white;
+      border-radius: 14px;
+      padding: 24px;
+      margin-bottom: 16px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.07);
+    }
+    h1 { font-size: 22px; font-weight: 700; color: #1a1a2e; text-align: center; margin-bottom: 4px; }
+    p.sub { text-align: center; color: #888; font-size: 13px; margin-bottom: 20px; }
+
+    .platform-selector { display: flex; gap: 10px; margin-bottom: 14px; }
+    .platform-btn {
+      flex: 1; padding: 10px; border: 2px solid #ddd; background: white;
+      cursor: pointer; border-radius: 10px; font-size: 14px; font-weight: 600;
+      transition: all 0.2s;
+    }
+    .platform-btn.active-instagram { border-color: #E1306C; background: #fff0f5; color: #E1306C; }
+    .platform-btn.active-x         { border-color: #000; background: #f0f0f0; color: #000; }
+
+    .input-group { display: flex; gap: 10px; }
+    input[type=text], input[type=password] {
+      flex: 1; padding: 12px 14px; border: 1.5px solid #ddd;
+      border-radius: 8px; font-size: 15px; outline: none; transition: border-color 0.2s;
+    }
+    input:focus { border-color: #4f46e5; }
+
+    #analyzeBtn {
+      padding: 12px 22px; border: none; cursor: pointer; border-radius: 8px;
+      font-size: 15px; font-weight: 600; color: white; transition: opacity 0.2s;
+    }
+    #analyzeBtn:hover { opacity: 0.88; }
+    .instagram-theme { background: linear-gradient(135deg, #E1306C, #c13584); }
+    .x-theme         { background: #000; }
+
+    /* ── Result ── */
+    .loading { text-align: center; margin-top: 16px; color: #888; display: none; }
+    .result  { margin-top: 16px; padding: 18px; border-radius: 10px; font-size: 20px; text-align: center; font-weight: bold; }
+    .fake    { background: #fef2f2; color: #dc2626; }
+    .real    { background: #f0fdf4; color: #16a34a; }
+    .warning { background: #fffbeb; color: #92400e; font-size: 15px; }
+
+    .details {
+      margin-top: 14px; background: #fafafa; padding: 18px;
+      border-radius: 10px; border: 1px solid #e5e7eb;
+    }
+    .details p   { margin: 7px 0; font-size: 14px; color: #333; }
+    .section-title {
+      font-weight: 700; color: #4f46e5; margin: 14px 0 6px;
+      font-size: 12px; text-transform: uppercase; letter-spacing: 0.5px;
+    }
+    .confidence   { font-size: 13px; font-weight: normal; margin-top: 4px; opacity: 0.8; }
+    .experimental { font-size: 11px; color: #aaa; margin-top: 3px; }
+
+    .platform-badge { display: inline-block; padding: 3px 10px; border-radius: 20px; font-size: 12px; margin-bottom: 5px; }
+    .badge-instagram { background: #E1306C; color: white; }
+    .badge-x         { background: #000; color: white; }
+
+    /* ── Action buttons ── */
+    .action-row {
+      display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; margin-top: 14px;
+    }
+    .action-btn {
+      padding: 8px 16px; border: none; border-radius: 8px; cursor: pointer;
+      font-size: 13px; font-weight: 600; color: white; transition: opacity 0.2s;
+    }
+    .action-btn:hover { opacity: 0.85; }
+    .btn-gray    { background: #6b7280; }
+    .btn-red     { background: #dc2626; }
+    .btn-purple  { background: #7c3aed; }
+    .btn-green   { background: #16a34a; }
+
+    /* ── Panel sections ── */
+    .panel {
+      background: white; padding: 18px; border-radius: 12px;
+      border: 1px solid #e5e7eb; margin-top: 14px; display: none;
+    }
+    .panel-title { font-weight: 700; font-size: 14px; margin-bottom: 12px; color: #1a1a2e; }
+
+    /* ── History items ── */
+    .hist-item {
+      padding: 9px 13px; border-radius: 7px; margin-bottom: 7px;
+      display: flex; justify-content: space-between; align-items: center;
+      font-size: 13px;
+    }
+    .hist-fake { background: #fef2f2; }
+    .hist-real { background: #f0fdf4; }
+
+    /* ── Stats grid ── */
+    .stats-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 12px; }
+    .stat-box { background: #f9fafb; padding: 12px; border-radius: 8px; text-align: center; }
+    .stat-num { font-size: 24px; font-weight: 700; }
+    .stat-lbl { font-size: 11px; color: #888; margin-top: 3px; }
+
+    /* ── Compare grid ── */
+    .compare-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 10px; }
+
+    /* ── Monitor ── */
+    .monitor-row {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 8px 10px; background: #f9fafb; border-radius: 7px; margin-bottom: 6px; font-size: 13px;
+    }
+
+    /* ── Meter bars ── */
+    .meter-wrap   { margin-bottom: 16px; }
+    .meter-header { display: flex; justify-content: space-between; margin-bottom: 5px; font-size: 13px; font-weight: 600; }
+    .meter-track  { background: #e5e7eb; border-radius: 10px; height: 14px; overflow: hidden; }
+    .meter-fill   { height: 100%; border-radius: 10px; transition: width 0.8s ease; }
+    .meter-scale  { display: flex; justify-content: space-between; font-size: 10px; color: #aaa; margin-top: 3px; }
+  </style>
+</head>
+<body>
+
+  <!-- Top bar -->
+  <div class="topbar">
+    <span class="topbar-brand">🔍 Fake Account Detector</span>
+    <div class="topbar-user">
+      <span>👤 <strong>{{ username }}</strong></span>
+      <button class="logout-btn" onclick="doLogout()">Sign Out</button>
+    </div>
+  </div>
+
+  <!-- Main card -->
+  <div class="card">
+    <h1>Analyse an Account</h1>
+    <p class="sub">Detect fake or bot accounts on Instagram and X</p>
+
+    <div class="platform-selector">
+      <button class="platform-btn active-instagram" id="btn-instagram" onclick="selectPlatform('instagram')">📸 Instagram</button>
+      <button class="platform-btn" id="btn-x" onclick="selectPlatform('x')">𝕏 X (Twitter)</button>
+    </div>
+
+    <div class="input-group">
+      <input type="text" id="username" placeholder="Enter username">
+      <button id="analyzeBtn" class="instagram-theme" onclick="predict()">Analyze</button>
+    </div>
+
+    <div id="loading" class="loading">⏳ Analysing account…</div>
+    <div id="result"></div>
+  </div>
+
+  <!-- Action buttons -->
+  <div class="action-row">
+    <button class="action-btn btn-gray"   onclick="showHistory()">📋 My History</button>
+    <button class="action-btn btn-red"    onclick="clearHistory()">🗑️ Clear History</button>
+    <button class="action-btn btn-purple" onclick="togglePanel('compare-panel')">⚖️ Compare</button>
+    <button class="action-btn btn-green"  onclick="togglePanel('monitor-panel'); loadMonitoringStatus()">👁️ Monitor</button>
+  </div>
+
+  <!-- History panel -->
+  <div class="panel" id="history-panel">
+    <p class="panel-title">🕐 My Analysis History</p>
+    <div id="history-content"></div>
+  </div>
+
+  <!-- Compare panel -->
+  <div class="panel" id="compare-panel">
+    <p class="panel-title">⚖️ Compare Two Accounts</p>
+    <div class="compare-grid">
+      <input type="text" id="compare-user1" placeholder="First username">
+      <input type="text" id="compare-user2" placeholder="Second username">
+    </div>
+    <button class="action-btn btn-purple" style="width:100%;padding:11px;" onclick="runComparison()">⚖️ Compare</button>
+    <div id="compare-results" style="margin-top:14px;"></div>
+  </div>
+
+  <!-- Monitor panel -->
+  <div class="panel" id="monitor-panel">
+    <p class="panel-title">👁️ Real-Time Monitoring</p>
+    <p style="font-size:12px;color:#888;margin-bottom:12px;">App checks every 30 minutes and alerts you of suspicious changes.</p>
+    <div style="display:flex;gap:8px;margin-bottom:12px;">
+      <input type="text" id="monitor-username" placeholder="Username to monitor" style="flex:1;">
+      <button class="action-btn btn-green" onclick="addToMonitoring()">+ Add</button>
+    </div>
+    <button class="action-btn btn-gray" style="margin-bottom:14px;" onclick="loadMonitoringStatus()">🔄 Refresh</button>
+    <div id="monitor-status"></div>
+  </div>
+
+<script>
+let currentPlatform = 'instagram';
+
+/* ── Auth ── */
+async function doLogout() {
+  await fetch('/api/logout', { method: 'POST' });
+  window.location.href = '/login';
+}
+
+/* ── Platform selector ── */
+function selectPlatform(p) {
+  currentPlatform = p;
+  document.getElementById('btn-instagram').className = 'platform-btn' + (p === 'instagram' ? ' active-instagram' : '');
+  document.getElementById('btn-x').className = 'platform-btn' + (p === 'x' ? ' active-x' : '');
+  document.getElementById('analyzeBtn').className = p === 'instagram' ? 'instagram-theme' : 'x-theme';
+  document.getElementById('username').placeholder = p === 'instagram' ? 'Enter Instagram username' : 'Enter X username';
+}
+
+/* ── Analyse ── */
+async function predict() {
+  const uname = document.getElementById('username').value.trim();
+  if (!uname) { alert('Please enter a username!'); return; }
+
+  document.getElementById('loading').style.display = 'block';
+  document.getElementById('result').innerHTML = '';
+
+  try {
+    const res  = await fetch('/predict', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username: uname, platform: currentPlatform }),
+    });
+    const data = await res.json();
+    document.getElementById('loading').style.display = 'none';
+
+    if (data.error) {
+      if (res.status === 401) { window.location.href = '/login'; return; }
+      document.getElementById('result').innerHTML =
+        '<div class="result warning">⚠️ ' + escHtml(data.error) + '</div>';
+      return;
+    }
+    renderResult(data);
+  } catch(e) {
+    document.getElementById('loading').style.display = 'none';
+    document.getElementById('result').innerHTML = '<div class="result warning">⚠️ Network error. Please try again.</div>';
+  }
+}
+
+function renderResult(r) {
+  const emoji     = r.prediction === 'fake' ? '🚨' : '✅';
+  const label     = r.prediction === 'fake' ? 'Fake Account' : 'Real Account';
+  const badgeCls  = r.platform === 'instagram' ? 'badge-instagram' : 'badge-x';
+  const badgeLbl  = r.platform === 'instagram' ? '📸 Instagram' : '𝕏 X';
+  const rColor    = r.risk_color || '#888';
+  const rScore    = r.risk_score || 0;
+  const sScore    = r.spam ? r.spam.spam_score : 0;
+  const sColor    = sScore >= 60 ? '#dc2626' : sScore >= 30 ? '#f97316' : '#16a34a';
+
+  let platformDetails = r.platform === 'instagram'
+    ? '<p>📸 <b>Posts:</b> ' + r.data.posts + '</p>' +
+      '<p>🔒 <b>Private:</b> ' + (r.data.is_private ? 'Yes' : 'No') + '</p>' +
+      '<p>📅 <b>Account Age:</b> ' + (r.data.account_age_str || 'Unknown') + '</p>' +
+      '<p>💬 <b>Engagement:</b> ' + (r.data.engagement_rate || 0) + '% — ' + (r.data.engagement_verdict || 'No data') + '</p>'
+    : '<p>🐦 <b>Tweets:</b> ' + (r.data.tweets||0).toLocaleString() + '</p>' +
+      '<p>📅 <b>Account Age:</b> ' + Math.floor((r.data.account_age_days||0)/365) + ' yrs ' + Math.floor(((r.data.account_age_days||0)%365)/30) + ' mo</p>' +
+      '<p>📊 <b>Tweet Freq:</b> ' + (r.data.tweet_frequency||0) + '/month</p>' +
+      '<p>🔒 <b>Protected:</b> ' + (r.data.is_protected ? 'Yes' : 'No') + '</p>';
+
+  let pic = r.data.profile_pic_url
+    ? '<div style="text-align:center;margin-bottom:14px;"><img src="/proxy-image?url=' + encodeURIComponent(r.data.profile_pic_url) + '" style="width:80px;height:80px;border-radius:50%;object-fit:cover;border:3px solid #e5e7eb;" onerror="this.style.display=\'none\'" alt="Profile"></div>'
+    : '';
+
+  document.getElementById('result').innerHTML =
+    '<div class="result ' + r.prediction + '">' +
+      '<span class="platform-badge ' + badgeCls + '">' + badgeLbl + '</span><br>' +
+      emoji + ' ' + label +
+      '<div class="confidence">Confidence: ' + r.confidence + '%</div>' +
+    '</div>' +
+    '<div class="details">' +
+      pic +
+      meterHtml('Risk Score', rScore, r.risk_level, rColor) +
+      '<p class="section-title">Profile Info</p>' +
+      '<p>👤 <b>Username:</b> ' + escHtml(r.data.username) + '</p>' +
+      '<p>👥 <b>Followers:</b> ' + (r.data.followers||0).toLocaleString() + '</p>' +
+      '<p>➡️ <b>Following:</b> ' + (r.data.following||0).toLocaleString() + '</p>' +
+      '<p>📝 <b>Bio Length:</b> ' + r.data.bio_length + ' chars</p>' +
+      '<p>🖼️ <b>Profile Pic:</b> ' + (r.data.has_pic ? 'Yes ✅' : 'No ❌') + '</p>' +
+      '<p>✔️ <b>Verified:</b> ' + (r.data.is_verified ? 'Yes ✅' : 'No ❌') + '</p>' +
+      platformDetails +
+      '<p class="section-title">Image Analysis</p>' +
+      '<p>😊 <b>Face Detection:</b> ' + escHtml(r.face.verdict) + '</p>' +
+      '<p>🤖 <b>AI Image Check:</b> ' + escHtml(r.ai_image.verdict) + '</p>' +
+      '<p class="experimental">⚠️ AI detection is experimental and may not always be accurate</p>' +
+      '<p class="section-title">Clone Detection</p>' +
+      '<p>👥 <b>Clone Check:</b> ' + escHtml(r.clone.verdict) + '</p>' +
+      (r.clone.signals && r.clone.signals.length ? '<p style="color:#dc2626;font-size:12px">⚠️ ' + escHtml(r.clone.signals.join(', ')) + '</p>' : '') +
+      '<p class="section-title">Spam Analysis</p>' +
+      '<p>🔍 <b>Spam Check:</b> ' + escHtml(r.spam.verdict) + '</p>' +
+      miniMeterHtml(sScore, sColor) +
+      (r.spam.found_keywords && r.spam.found_keywords.length ? '<p style="color:#dc2626;font-size:12px">🔑 ' + escHtml(r.spam.found_keywords.join(', ')) + '</p>' : '') +
+    '</div>';
+}
+
+function meterHtml(label, score, levelLabel, color) {
+  return '<div class="meter-wrap">' +
+    '<div class="meter-header"><span>' + label + '</span><span style="color:' + color + '">' + escHtml(levelLabel||'') + '</span></div>' +
+    '<div class="meter-track"><div class="meter-fill" style="width:' + score + '%;background:' + color + ';"></div></div>' +
+    '<div class="meter-scale"><span>0 — Safe</span><span>' + score + '/100</span><span>100 — Risky</span></div>' +
+  '</div>';
+}
+function miniMeterHtml(score, color) {
+  return '<div style="background:#e5e7eb;border-radius:8px;height:10px;overflow:hidden;margin:6px 0 8px;">' +
+    '<div style="width:' + score + '%;background:' + color + ';height:100%;border-radius:8px;"></div></div>';
+}
+
+/* ── History ── */
+async function showHistory() {
+  const panel = document.getElementById('history-panel');
+  panel.style.display = 'block';
+  document.getElementById('history-content').innerHTML = '<p style="color:#888;font-size:13px;">Loading…</p>';
+
+  const res   = await fetch('/history');
+  if (res.status === 401) { window.location.href='/login'; return; }
+  const data  = await res.json();
+  const stats = data.stats;
+  const recs  = data.history;
+
+  let html = '<div class="stats-grid">' +
+    statBox(stats.total, 'Total', '#1a1a2e') +
+    statBox(stats.fake_count, 'Fake', '#dc2626') +
+    statBox(stats.real_count, 'Real', '#16a34a') +
+  '</div>';
+  html += '<p style="font-size:12px;color:#888;margin-bottom:12px;">Avg Risk: ' + stats.avg_risk + '/100 · Clones found: ' + stats.clones_found + '</p>';
+
+  if (!recs.length) {
+    html += '<p style="color:#aaa;font-size:13px;">No analyses yet — try analysing an account above!</p>';
+  } else {
+    recs.forEach(r => {
+      const ico = r.prediction === 'fake' ? '🚨' : '✅';
+      html += '<div class="hist-item ' + (r.prediction === 'fake' ? 'hist-fake' : 'hist-real') + '">' +
+        '<span>' + ico + ' <b>@' + escHtml(r.username) + '</b> <span style="font-size:11px;color:#888;">(' + r.platform + ')</span></span>' +
+        '<span style="font-size:11px;color:#666;">Risk ' + r.risk_score + '/100 · ' + r.analyzed_at + '</span>' +
+      '</div>';
+    });
+  }
+  document.getElementById('history-content').innerHTML = html;
+}
+
+function statBox(val, lbl, color) {
+  return '<div class="stat-box"><div class="stat-num" style="color:' + color + '">' + val + '</div><div class="stat-lbl">' + lbl + '</div></div>';
+}
+
+async function clearHistory() {
+  if (!confirm('Clear all your history? This cannot be undone.')) return;
+  await fetch('/clear-history', { method: 'POST' });
+  document.getElementById('history-panel').style.display = 'none';
+  alert('History cleared!');
+}
+
+/* ── Compare ── */
+async function runComparison() {
+  const u1 = document.getElementById('compare-user1').value.trim();
+  const u2 = document.getElementById('compare-user2').value.trim();
+  if (!u1 || !u2) { alert('Enter both usernames!'); return; }
+
+  document.getElementById('compare-results').innerHTML = '<p style="text-align:center;color:#888;font-size:13px;">⏳ Analysing both accounts…</p>';
+
+  const res  = await fetch('/compare', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ username1: u1, username2: u2, platform: currentPlatform }),
+  });
+  if (res.status === 401) { window.location.href='/login'; return; }
+  const data = await res.json();
+  if (data.error) { document.getElementById('compare-results').innerHTML = '<div class="result warning">⚠️ ' + escHtml(data.error) + '</div>'; return; }
+
+  const a1 = data.account1, a2 = data.account2;
+  let verdict = a1.prediction==='fake'&&a2.prediction==='real' ? '⚖️ @'+escHtml(a2.data.username)+' appears more legitimate'
+    : a2.prediction==='fake'&&a1.prediction==='real' ? '⚖️ @'+escHtml(a1.data.username)+' appears more legitimate'
+    : a1.risk_score < a2.risk_score ? '⚖️ @'+escHtml(a1.data.username)+' has lower risk'
+    : a2.risk_score < a1.risk_score ? '⚖️ @'+escHtml(a2.data.username)+' has lower risk'
+    : '⚖️ Both accounts have similar risk profiles';
+
+  document.getElementById('compare-results').innerHTML =
+    '<div class="compare-grid">' + compareCard(a1) + compareCard(a2) + '</div>' +
+    '<div style="background:#f9fafb;padding:12px;border-radius:8px;text-align:center;font-size:14px;font-weight:600;">' + verdict + '</div>';
+}
+
+function compareCard(a) {
+  const ico = a.prediction==='fake' ? '🚨' : '✅';
+  const bg  = a.prediction==='fake' ? '#fef2f2' : '#f0fdf4';
+  const tc  = a.prediction==='fake' ? '#dc2626' : '#16a34a';
+  const pic = a.data.profile_pic_url
+    ? '<img src="/proxy-image?url=' + encodeURIComponent(a.data.profile_pic_url) + '" style="width:50px;height:50px;border-radius:50%;object-fit:cover;border:2px solid #ddd;display:block;margin:0 auto 8px;" onerror="this.style.display=\'none\'">'
+    : '';
+  return '<div style="background:' + bg + ';padding:12px;border-radius:10px;">' +
+    pic +
+    '<p style="text-align:center;font-weight:700;">' + ico + ' @' + escHtml(a.data.username) + '</p>' +
+    '<p style="text-align:center;color:' + tc + ';font-size:12px;margin-bottom:8px;">' + escHtml(a.risk_level) + ' (' + a.risk_score + '/100)</p>' +
+    '<div style="background:rgba(0,0,0,0.08);border-radius:6px;height:8px;margin-bottom:10px;">' +
+      '<div style="width:' + a.risk_score + '%;background:' + a.risk_color + ';height:100%;border-radius:6px;"></div></div>' +
+    '<table style="width:100%;font-size:11px;border-collapse:collapse;">' +
+      '<tr><td>👥 Followers</td><td style="text-align:right;font-weight:600;">' + (a.data.followers||0).toLocaleString() + '</td></tr>' +
+      '<tr><td>➡️ Following</td><td style="text-align:right;font-weight:600;">' + (a.data.following||0).toLocaleString() + '</td></tr>' +
+      '<tr><td>🖼️ Pic</td><td style="text-align:right;font-weight:600;">' + (a.data.has_pic?'✅':'❌') + '</td></tr>' +
+      '<tr><td>✔️ Verified</td><td style="text-align:right;font-weight:600;">' + (a.data.is_verified?'✅':'❌') + '</td></tr>' +
+      '<tr><td>😊 Face</td><td style="text-align:right;font-weight:600;">' + (a.face.has_face?'✅':'❌') + '</td></tr>' +
+      '<tr><td>🔍 Spam</td><td style="text-align:right;font-weight:600;">' + a.spam.spam_score + '/100</td></tr>' +
+    '</table>' +
+  '</div>';
+}
+
+/* ── Monitoring ── */
+async function addToMonitoring() {
+  const uname = document.getElementById('monitor-username').value.trim();
+  if (!uname) { alert('Enter a username!'); return; }
+  const res  = await fetch('/monitoring/add', {
+    method: 'POST',
+    headers: {'Content-Type':'application/json'},
+    body: JSON.stringify({ username: uname, platform: currentPlatform }),
+  });
+  const data = await res.json();
+  alert(data.message || data.error);
+  document.getElementById('monitor-username').value = '';
+  loadMonitoringStatus();
+}
+
+async function removeFromMonitoring(uname) {
+  if (!confirm('Remove @' + uname + ' from monitoring?')) return;
+  await fetch('/monitoring/remove', {
+    method:'POST', headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({ username: uname }),
+  });
+  loadMonitoringStatus();
+}
+
+async function loadMonitoringStatus() {
+  const res  = await fetch('/monitoring/status');
+  if (res.status === 401) { window.location.href='/login'; return; }
+  const data = await res.json();
+
+  let html = '<p style="font-weight:700;font-size:13px;margin-bottom:8px;">📋 Monitored Accounts (' + data.accounts.length + ')</p>';
+  if (!data.accounts.length) {
+    html += '<p style="color:#aaa;font-size:13px;">No accounts monitored yet.</p>';
+  } else {
+    data.accounts.forEach(a => {
+      const sc = a.last_risk_score >= 75 ? '#dc2626' : a.last_risk_score >= 45 ? '#f97316' : '#16a34a';
+      html += '<div class="monitor-row">' +
+        '<div><b>@' + escHtml(a.username) + '</b> <span style="font-size:11px;background:#e5e7eb;padding:2px 6px;border-radius:8px;">' + a.platform + '</span>' +
+        (a.alert_count > 0 ? ' <span style="color:#dc2626;font-size:11px;">⚠️ '+a.alert_count+' alerts</span>' : '') + '</div>' +
+        '<div style="display:flex;align-items:center;gap:8px;">' +
+          '<span style="color:' + sc + ';font-weight:600;font-size:12px;">Risk: ' + (a.last_risk_score||'?') + '/100</span>' +
+          '<button onclick="removeFromMonitoring(\'' + escHtml(a.username) + '\')" style="background:#dc2626;color:white;border:none;padding:3px 8px;border-radius:5px;cursor:pointer;font-size:11px;">Remove</button>' +
+        '</div>' +
+      '</div>';
+    });
+  }
+
+  html += '<p style="font-weight:700;font-size:13px;margin:14px 0 8px;">🚨 Recent Alerts (' + data.alerts.length + ')</p>';
+  if (!data.alerts.length) {
+    html += '<p style="color:#aaa;font-size:13px;">No alerts — all accounts look clean!</p>';
+  } else {
+    data.alerts.forEach(a => {
+      html += '<div style="background:#fffbeb;border:1px solid #fde68a;padding:8px 12px;border-radius:7px;margin-bottom:6px;font-size:12px;">' +
+        '<b>@' + escHtml(a.username) + ':</b> ' + escHtml(a.message) +
+        ' <span style="color:#aaa;margin-left:8px;">' + a.created_at + '</span></div>';
+    });
+  }
+  document.getElementById('monitor-status').innerHTML = html;
+}
+
+/* ── Utilities ── */
+function togglePanel(id) {
+  const p = document.getElementById(id);
+  p.style.display = p.style.display === 'none' || !p.style.display ? 'block' : 'none';
+}
+
+function escHtml(str) {
+  return String(str||'')
+    .replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
+    .replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+}
+
+document.addEventListener('keydown', e => {
+  if (e.key === 'Enter' && document.activeElement.id === 'username') predict();
+});
+</script>
+</body>
+</html>
